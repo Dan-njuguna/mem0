@@ -870,6 +870,10 @@ def build_import_payload(source: Dict[str, Any], record: Dict[str, Any]) -> Dict
         "source": "migration",
     }
 
+    expiration_date = payload["metadata"].get("expiration_date")
+    if isinstance(expiration_date, str) and expiration_date:
+        payload["expiration_date"] = expiration_date
+
     for key in ("user_id", "agent_id", "run_id"):
         value = record.get(key)
         if value:

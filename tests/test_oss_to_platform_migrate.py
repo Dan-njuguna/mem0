@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "oss-to-platform-migrate.sh"
 
 
@@ -805,9 +804,18 @@ def test_full_flow_auth_export_and_imports_memories(tmp_path: Path) -> None:
                         "data": "User likes barbecue",
                         "hash": "hash-1",
                         "created_at": "2026-05-07T00:00:00Z",
+                        "expiration_date": "2030-01-31",
                         "user_id": "alice",
                     },
-                }
+                },
+                {
+                    "id": "point-2",
+                    "payload": {
+                        "data": "Permanent memory",
+                        "hash": "hash-2",
+                        "user_id": "alice",
+                    },
+                },
             ],
             "next_page_offset": None,
         }
@@ -829,9 +837,15 @@ def test_full_flow_auth_export_and_imports_memories(tmp_path: Path) -> None:
     assert "Phase 1/3: Authenticate with Mem0 Platform" in result.stdout
     assert "Phase 2/3: Export Python OSS memories from hosted Qdrant" in result.stdout
     assert "Phase 3/3: Import memories into Mem0 Platform" in result.stdout
-    assert "Imported: 1" in result.stdout
+    assert "Imported: 2" in result.stdout
     assert output_path.exists()
-    assert any(request["path"] == "/v3/memories/add/" for request in server.requests)
+    bodies = {
+        request["body"]["messages"][0]["content"]: request["body"]
+        for request in server.requests
+        if request["path"] == "/v3/memories/add/"
+    }
+    assert bodies["User likes barbecue"]["expiration_date"] == "2030-01-31"
+    assert "expiration_date" not in bodies["Permanent memory"]
     events = posthog_events(server)
     event_names = [event["event"] for event in events]
     assert "oss.migrate.authenticated" in event_names
